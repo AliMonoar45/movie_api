@@ -6,7 +6,7 @@ import models
 from database import engine, SessionLocal
 from models import Movie
 from fastapi.responses import JSONResponse
-from typing import Optional
+from typing import Optional,Literal
 
 app = FastAPI()
 
@@ -23,7 +23,7 @@ class MovieCreate(BaseModel):
         Field(..., description="Director of the movie", examples=["Christopher Nolan"]),
     ]
     genre: Annotated[
-        str,
+        Literal["action", "comedy", "drama", "thriller"],
         Field(
             ...,
             description="One of: action, comedy, drama, thriller",
@@ -31,12 +31,19 @@ class MovieCreate(BaseModel):
         ),
     ]
     duration: Annotated[
-        int, Field(..., description="Duration of the movie in minutes", examples=[148])
+        int,
+        Field(
+            ...,
+            gt=0,
+            strict=True,
+            description="Duration of the movie in minutes",
+            examples=[148],
+        ),
     ]
     rating: Annotated[
         float,
         Field(
-            ..., gt=0, lt=6, description="Rating of the movie out of 5", examples=[3.5]
+            ..., ge=0, le=5, description="Rating of the movie out of 5", examples=[3.5]
         ),
     ]
 
@@ -76,3 +83,24 @@ def get_single_movie_by_id(db: db_dependency, movie_id: int):
         return single_movie
     raise HTTPException(status_code=404, detail="Movie not found")
 
+
+@app.post("/create_movies")
+def create_movie(db: db_dependency, new_movie: MovieCreate):
+    movie_model = Movie(**new_movie.model_dump())
+
+    existing_movie = (
+        db.query(Movie).filter(Movie.movie_id == movie_model.movie_id).first()
+    )
+
+    if existing_movie:
+        raise HTTPException(status_code=409, detail="Movie ID already exists")
+    
+    # print(movie_model)
+
+    db.add(movie_model)
+    db.commit()
+
+    # return {movie_model}
+    return JSONResponse(
+        status_code=201, content={"massage": "Movie created successfully "}
+    )
