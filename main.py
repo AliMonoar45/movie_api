@@ -167,3 +167,16 @@ def update_movie_by_id(db:db_dependency,movie_id:int,update_movie:MovieUpdate):
         status_code=200, content={"message": "Movie updated successfully"}
     )
 
+@app.delete("/movies/{movie_id}")
+def delete_movie_by_id(db:db_dependency,movie_id:int):
+    movie_by_id = db.query(Movie).filter(Movie.movie_id==movie_id).first()
+
+    if movie_by_id is None:
+        raise HTTPException(status_code=404, detail="Movie not found!!!")
+
+    db.query(Movie).filter(Movie.movie_id == movie_id).delete()
+
+    db.commit()
+    return JSONResponse(
+        status_code=200, content={"message": "Movie deleted successfully"}
+    )
