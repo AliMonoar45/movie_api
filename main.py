@@ -1,12 +1,12 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException,Query
 from sqlalchemy.orm import Session
-from typing import Annotated
+from typing import Annotated, Optional, Literal
 from pydantic import BaseModel, Field
 import models
 from database import engine, SessionLocal
 from models import Movie
 from fastapi.responses import JSONResponse
-from typing import Optional, Literal
+
 
 app = FastAPI()
 
@@ -112,23 +112,13 @@ db_dependency = Annotated[Session, Depends(get_db)]
 #  home
 @app.get("/")
 def hello():
-    return {"Welcom to MovieAPI"}
+    return {"message": "Welcome to MovieAPI"}
 
 
 #  all movies
 @app.get("/movies", response_model=list[MovieCreate])
 def get_all_movies(db: db_dependency):
     return db.query(Movie).all()
-
-
-# single movie by id
-@app.get("/movies/{movie_id}", response_model=MovieCreate)
-def get_single_movie_by_id(db: db_dependency, movie_id: int):
-    single_movie = db.query(Movie).filter(Movie.movie_id == movie_id).first()
-
-    if single_movie is not None:
-        return single_movie
-    raise HTTPException(status_code=404, detail="Movie not found")
 
 
 @app.post("/create_movies")
@@ -161,6 +151,9 @@ def update_movie_by_id(db: db_dependency, movie_id: int, update_movie: MovieUpda
         raise HTTPException(status_code=404, detail="Movie not found!!!")
     update_data = update_movie.model_dump(exclude_unset=True)
 
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields provided for update")
+
     for key, val in update_data.items():
         setattr(movie_by_id, key, val)
 
@@ -177,9 +170,43 @@ def delete_movie_by_id(db: db_dependency, movie_id: int):
     if movie_by_id is None:
         raise HTTPException(status_code=404, detail="Movie not found!!!")
 
-    db.query(Movie).filter(Movie.movie_id == movie_id).delete()
+    db.delete(movie_by_id)
 
     db.commit()
     return JSONResponse(
         status_code=200, content={"message": "Movie deleted successfully"}
     )
+
+
+@app.get("/movies/sort")
+def view_sorted_movies(
+    db: db_dependency,
+    sort_by: str = Query("rating"),
+    order: str = Query("desc"),
+):
+    valid_fields = ["duration", "rating"]
+
+    if sort_by not in valid_fields:
+        raise HTTPException(status_code=400, detail=f"Invalid sort field {valid_fields}")
+
+    if order not in ["asc", "desc"]:
+        raise HTTPException(status_code=400, detail="Invalid order choose asc or desc")
+
+    sort_column = getattr(Movie, sort_by)
+
+    if order == "desc":
+        movies = db.query(Movie).order_by(sort_column.desc()).all()
+    else:
+        movies = db.query(Movie).order_by(sort_column.asc()).all()
+
+    return movies
+
+
+# single movie by id
+@app.get("/movies/{movie_id}", response_model=MovieCreate)
+def get_single_movie_by_id(db: db_dependency, movie_id: int):
+    single_movie = db.query(Movie).filter(Movie.movie_id == movie_id).first()
+
+    if single_movie is not None:
+        return single_movie
+    raise HTTPException(status_code=404, detail="Movie not found")
