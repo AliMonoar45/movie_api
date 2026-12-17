@@ -6,7 +6,7 @@ import models
 from database import engine, SessionLocal
 from models import Movie
 from fastapi.responses import JSONResponse
-from typing import Optional,Literal
+from typing import Optional, Literal
 
 app = FastAPI()
 
@@ -122,7 +122,7 @@ def get_all_movies(db: db_dependency):
 
 
 # single movie by id
-@app.get("/movies/{movie_id}",response_model=MovieCreate)
+@app.get("/movies/{movie_id}", response_model=MovieCreate)
 def get_single_movie_by_id(db: db_dependency, movie_id: int):
     single_movie = db.query(Movie).filter(Movie.movie_id == movie_id).first()
 
@@ -141,7 +141,7 @@ def create_movie(db: db_dependency, new_movie: MovieCreate):
 
     if existing_movie:
         raise HTTPException(status_code=409, detail="Movie ID already exists")
-    
+
     # print(movie_model)
 
     db.add(movie_model)
@@ -151,25 +151,28 @@ def create_movie(db: db_dependency, new_movie: MovieCreate):
     return JSONResponse(
         status_code=201, content={"massage": "Movie created successfully "}
     )
+
+
 @app.put("/movies/{movie_id}")
-def update_movie_by_id(db:db_dependency,movie_id:int,update_movie:MovieUpdate):
-    movie_by_id = db.query(Movie).filter(Movie.movie_id==movie_id).first()
+def update_movie_by_id(db: db_dependency, movie_id: int, update_movie: MovieUpdate):
+    movie_by_id = db.query(Movie).filter(Movie.movie_id == movie_id).first()
 
     if movie_by_id is None:
         raise HTTPException(status_code=404, detail="Movie not found!!!")
     update_data = update_movie.model_dump(exclude_unset=True)
 
-    for key,val in update_data.items():
-        setattr(movie_by_id,key,val)
+    for key, val in update_data.items():
+        setattr(movie_by_id, key, val)
 
     db.commit()
     return JSONResponse(
         status_code=200, content={"message": "Movie updated successfully"}
     )
 
+
 @app.delete("/movies/{movie_id}")
-def delete_movie_by_id(db:db_dependency,movie_id:int):
-    movie_by_id = db.query(Movie).filter(Movie.movie_id==movie_id).first()
+def delete_movie_by_id(db: db_dependency, movie_id: int):
+    movie_by_id = db.query(Movie).filter(Movie.movie_id == movie_id).first()
 
     if movie_by_id is None:
         raise HTTPException(status_code=404, detail="Movie not found!!!")
