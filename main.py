@@ -48,6 +48,53 @@ class MovieCreate(BaseModel):
     ]
 
 
+class MovieUpdate(BaseModel):
+    # movie_id: Annotated[
+    #     Optional[int],
+    #     Field(default=None, description="Movie id of the movie", examples=[1]),
+    # ]
+    title: Annotated[
+        Optional[str],
+        Field(default=None, description="Title of the movie", examples=["Inception"]),
+    ]
+    director: Annotated[
+        Optional[str],
+        Field(
+            default=None,
+            description="Director of the movie",
+            examples=["Christopher Nolan"],
+        ),
+    ]
+    genre: Annotated[
+        Optional[Literal["action", "comedy", "drama", "thriller"]],
+        Field(
+            default=None,
+            description="One of: action, comedy, drama, thriller",
+            examples=["drama"],
+        ),
+    ]
+    duration: Annotated[
+        Optional[int],
+        Field(
+            default=None,
+            gt=0,
+            strict=True,
+            description="Duration of the movie in minutes",
+            examples=[148],
+        ),
+    ]
+    rating: Annotated[
+        Optional[float],
+        Field(
+            default=None,
+            ge=0,
+            le=5,
+            description="Rating of the movie out of 5",
+            examples=[3.5],
+        ),
+    ]
+
+
 models.Base.metadata.create_all(bind=engine)
 
 
@@ -104,3 +151,19 @@ def create_movie(db: db_dependency, new_movie: MovieCreate):
     return JSONResponse(
         status_code=201, content={"massage": "Movie created successfully "}
     )
+@app.put("/movies/{movie_id}")
+def update_movie_by_id(db:db_dependency,movie_id:int,update_movie:MovieUpdate):
+    movie_by_id = db.query(Movie).filter(Movie.movie_id==movie_id).first()
+
+    if movie_by_id is None:
+        raise HTTPException(status_code=404, detail="Movie not found!!!")
+    update_data = update_movie.model_dump(exclude_unset=True)
+
+    for key,val in update_data.items():
+        setattr(movie_by_id,key,val)
+
+    db.commit()
+    return JSONResponse(
+        status_code=200, content={"message": "Movie updated successfully"}
+    )
+
